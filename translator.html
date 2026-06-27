@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TranslateAI</title>
+<style>
+:root {
+  --bg: #f5f5f5;
+  --panel-bg: #ffffff;
+  --header-bg: #0d2b45;
+  --text: #1e293b;
+  --text-secondary: #64748b;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-light: #eff6ff;
+  --border: #e2e8f0;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08);
+  --shadow-lg: 0 10px 25px rgba(0,0,0,0.12);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans SC', sans-serif;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+.header { background: var(--header-bg); color: #fff; padding: 10px 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.logo { font-size: 20px; font-weight: 700; } .logo span { color: #60a5fa; }
+.header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lang-select { appearance: none; -webkit-appearance: none; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 7px 28px 7px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; outline: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; }
+.lang-select option { color: #1e293b; background: #fff; }
+.lang-swap { width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.1); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 14px; transition: transform 0.2s; flex-shrink: 0; }
+.lang-swap:hover { transform: rotate(180deg); }
+.swap-col { width: 48px; flex-shrink: 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 60px; }
+.swap-btn { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); background: var(--panel-bg); color: var(--text-secondary); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; transition: all 0.2s; box-shadow: var(--shadow); }
+.swap-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); transform: rotate(180deg); }
+.settings-btn { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.settings-btn:hover { background: rgba(255,255,255,0.2); }
+.settings-panel { display: none; position: absolute; top: 52px; right: 24px; background: #fff; color: var(--text); border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 18px; z-index: 100; width: 300px; }
+.settings-panel.show { display: block; }
+.mode-tabs { display: flex; margin-bottom: 14px; border-radius: 6px; overflow: hidden; border: 1px solid var(--border); }
+.mode-tab { flex: 1; padding: 7px 0; text-align: center; font-size: 12px; font-weight: 600; cursor: pointer; border: none; background: var(--bg); color: var(--text-secondary); }
+.mode-tab:first-child { border-right: 1px solid var(--border); }
+.mode-tab.active { background: var(--accent); color: #fff; }
+.settings-panel label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 3px; color: var(--text-secondary); }
+.settings-panel input { width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 5px; font-size: 13px; margin-bottom: 10px; outline: none; }
+.settings-panel input:focus { border-color: var(--accent); }
+.settings-field-group { display: none; } .settings-field-group.show { display: block; }
+.password-field { position: relative; } .password-field input { padding-right: 36px; }
+.pw-toggle { position: absolute; right: 6px; top: 6px; background: none; border: none; cursor: pointer; font-size: 12px; color: var(--text-secondary); }
+.btn-row { display: flex; gap: 8px; margin-top: 2px; }
+.btn-sm { flex: 1; padding: 6px 12px; background: var(--accent); color: #fff; border: none; border-radius: 5px; font-size: 12px; cursor: pointer; }
+.btn-sm:hover { background: var(--accent-hover); }
+.btn-sm.sec { background: var(--bg); color: var(--text-secondary); } .btn-sm.sec:hover { background: var(--border); }
+.conn-status { font-size: 11px; margin-bottom: 10px; padding: 5px 8px; border-radius: 4px; display: none; }
+.conn-status.show { display: block; } .conn-status.ok { background: #ecfdf5; color: #059669; }
+.conn-status.fail { background: #fef2f2; color: #dc2626; }
+.conn-status.testing { background: #eff6ff; color: #2563eb; }
+.main { flex: 1; display: flex; gap: 0; padding: 16px; max-width: 1320px; width: 100%; margin: 0 auto; }
+.panel { flex: 1; background: var(--panel-bg); border-radius: var(--radius); box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden; }
+.panel-head { padding: 12px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.panel-label { font-size: 12px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+.panel-actions { display: flex; gap: 6px; align-items: center; }
+.char-count { font-size: 11px; color: var(--text-secondary); }
+.icon-btn { width: 28px; height: 28px; border: none; background: none; border-radius: 5px; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text-secondary); font-size: 15px; }
+.icon-btn:hover { background: var(--bg); color: var(--text); }
+.panel-body { height: 260px; position: relative; overflow: hidden; }
+.panel-foot {
+  padding: 10px 18px; border-top: 1px solid var(--border);
+  display: flex; gap: 8px; justify-content: flex-end;
+}
+.foot-btn {
+  padding: 6px 16px; border: 1px solid var(--border); border-radius: 6px;
+  background: #fff; color: var(--text-secondary); font-size: 13px; cursor: pointer;
+  transition: all 0.12s;
+}
+.foot-btn:hover { background: var(--bg); color: var(--text); }
+.source-textarea { width: 100%; height: 100%; border: none; resize: none; padding: 18px; font-size: 17px; font-family: var(--font); line-height: 1.7; color: var(--text); outline: none; background: transparent; }
+.source-textarea::placeholder { color: #cbd5e1; }
+.translation-area { width: 100%; height: 100%; padding: 18px; font-size: 17px; line-height: 1.9; overflow-y: auto; position: relative; }
+.translation-hint { color: #cbd5e1; font-size: 14px; }
+.loading { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 13px; }
+.spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.word-token { cursor: pointer; border-bottom: 1.5px dashed transparent; transition: all 0.12s; padding: 1px 0; }
+.word-token:hover { border-bottom-color: var(--accent); color: var(--accent); }
+.word-token.active { border-bottom-color: var(--accent); color: var(--accent); background: var(--accent-light); border-radius: 2px; padding: 1px 3px; }
+.word-dropdown { position: fixed; z-index: 200; background: #fff; border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-lg); min-width: 150px; max-height: 260px; overflow-y: auto; animation: dropIn 0.12s ease; }
+@keyframes dropIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+.word-dropdown .item { padding: 8px 14px; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: space-between; }
+.word-dropdown .item:hover { background: var(--accent-light); color: var(--accent); }
+.word-dropdown .item .badge { font-size: 10px; color: var(--text-secondary); }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1e293b; color: #fff; padding: 8px 20px; border-radius: 20px; font-size: 13px; z-index: 300; animation: toastIn 0.3s ease, toastOut 0.3s ease 1.7s forwards; pointer-events: none; }
+@keyframes toastIn { from { opacity: 0; transform: translateX(-50%) translateY(8px); } }
+@keyframes toastOut { to { opacity: 0; } }
+@media (max-width: 768px) { .main { flex-direction: column; padding: 10px; } .panel { min-height: 260px; } .panel:first-child { margin-bottom: 12px; } .header { padding: 8px 14px; } }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="logo">Translate<span>AI</span></div>
+  <div class="header-right">
+    <select class="lang-select" id="sourceLang">
+      <option value="auto">自动检测</option>
+      <option value="en">English</option><option value="zh" selected>中文</option>
+      <option value="ja">日本語</option><option value="ko">한국어</option>
+      <option value="fr">Francais</option><option value="de">Deutsch</option>
+      <option value="es">Espanol</option><option value="pt">Portugues</option>
+      <option value="it">Italiano</option><option value="ru">Русский</option>
+      <option value="ar">العربية</option>
+      <option value="th">ไทย</option><option value="vi">Tieng Viet</option>
+      <option value="nl">Nederlands</option><option value="pl">Polski</option>
+      <option value="tr">Turkce</option><option value="id">Bahasa Indonesia</option>
+    </select>
+    <select class="lang-select" id="targetLang">
+      <option value="en" selected>English</option><option value="zh">中文</option>
+      <option value="ja">日本語</option><option value="ko">한국어</option>
+      <option value="fr">Francais</option><option value="de">Deutsch</option>
+      <option value="es">Espanol</option><option value="pt">Portugues</option>
+      <option value="it">Italiano</option><option value="ru">Русский</option>
+      <option value="ar">العربية</option>
+      <option value="th">ไทย</option><option value="vi">Tieng Viet</option>
+      <option value="nl">Nederlands</option><option value="pl">Polski</option>
+      <option value="tr">Turkce</option><option value="id">Bahasa Indonesia</option>
+    </select>
+    <button class="settings-btn" id="settingsToggle">&#9881; 设置</button>
+  </div>
+</header>
+
+<div class="settings-panel" id="settingsPanel">
+  <div class="mode-tabs">
+    <button class="mode-tab active" id="tabOllama">本地 Ollama</button>
+    <button class="mode-tab" id="tabApi">API 接入</button>
+  </div>
+  <div class="settings-field-group show" id="ollamaFields">
+    <label for="ollamaUrl">Ollama 地址</label>
+    <input type="text" id="ollamaUrl" value="" placeholder="留空使用同源代理, 或 http://localhost:11434">
+  </div>
+  <div class="settings-field-group" id="apiFields">
+    <label for="apiBaseUrl">Base URL</label>
+    <input type="text" id="apiBaseUrl" value="https://api.openai.com">
+    <label for="apiKey">API Key</label>
+    <div class="password-field">
+      <input type="password" id="apiKey">
+      <button class="pw-toggle" id="togglePw">&#128065;</button>
+    </div>
+  </div>
+  <label for="modelName">模型</label>
+  <input type="text" id="modelName" value="qwen2.5:7b">
+  <div class="conn-status" id="connStatus"></div>
+  <div class="btn-row">
+    <button class="btn-sm sec" id="testBtn">测试连接</button>
+    <button class="btn-sm" id="saveBtn">保存</button>
+  </div>
+</div>
+
+<main class="main">
+  <div class="panel">
+    <div class="panel-head">
+      <span class="panel-label" id="srcLabel">原文</span>
+      <div class="panel-actions">
+        <span class="char-count" id="charCount">0 / 5000</span>
+      </div>
+    </div>
+    <div class="panel-body">
+      <textarea class="source-textarea" id="sourceText" placeholder="输入要翻译的文本..." maxlength="5000"></textarea>
+    </div>
+    <div class="panel-foot">
+      <button class="foot-btn foot-btn-icon" id="clearBtn" title="清空">&#10005; 清空</button>
+    </div>
+  </div>
+  <div class="swap-col">
+    <button class="swap-btn" id="swapBtn" title="交换语言">&#8646;</button>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <span class="panel-label" id="tgtLabel">译文</span>
+    </div>
+    <div class="panel-body">
+      <div class="translation-area" id="translationArea">
+        <span class="translation-hint">翻译结果...</span>
+      </div>
+    </div>
+    <div class="panel-foot">
+      <button class="foot-btn foot-btn-icon" id="copyBtn" title="复制译文">&#128203; 复制</button>
+    </div>
+  </div>
+</main>
+
+<script>
+var currentTranslation = '';
+var currentOriginal = '';
+var wordTokens = [];
+var activeDropdown = null;
+var activeIndex = -1;
+var translating = false;
+
+var LANG_NAMES = {
+  auto:'auto-detect',en:'English',zh:'Chinese',ja:'Japanese',ko:'Korean',
+  fr:'French',de:'German',es:'Spanish',pt:'Portuguese',it:'Italian',
+  ru:'Russian',ar:'Arabic',th:'Thai',vi:'Vietnamese',nl:'Dutch',
+  pl:'Polish',tr:'Turkish',id:'Indonesian'
+};
+
+function isCJK(ch) {
+  var cp = ch.codePointAt(0);
+  return (cp>=0x4E00&&cp<=0x9FFF)||(cp>=0x3400&&cp<=0x4DBF)||
+         (cp>=0x3040&&cp<=0x309F)||(cp>=0x30A0&&cp<=0x30FF)||
+         (cp>=0xAC00&&cp<=0xD7AF);
+}
+
+function tokenize(text) {
+  var tokens = [], i = 0;
+  while (i < text.length) {
+    var ch = text[i];
+    if (/\s/.test(ch)) {
+      var ws = '';
+      while (i<text.length&&/\s/.test(text[i])) { ws+=text[i]; i++; }
+      tokens.push({w:ws,click:false});
+    } else if (isCJK(ch)||/[฀-๿]/.test(ch)) {
+      tokens.push({w:ch,click:true}); i++;
+    } else {
+      var w = '';
+      while (i<text.length&&!/\s/.test(text[i])&&!isCJK(text[i])&&!/[฀-๿]/.test(text[i])) { w+=text[i]; i++; }
+      var alpha = /[\wЀ-ӿ؀-ۿ]/.test(w.replace(/[.,!?;:。，！？；：、""''「」『』（）()…—–-]/g,''));
+      tokens.push({w:w,click:alpha});
+    }
+  }
+  return tokens;
+}
+
+var sourceText = document.getElementById('sourceText');
+var translationArea = document.getElementById('translationArea');
+var charCount = document.getElementById('charCount');
+var srcLabel = document.getElementById('srcLabel');
+var tgtLabel = document.getElementById('tgtLabel');
+var sourceLang = document.getElementById('sourceLang');
+var targetLang = document.getElementById('targetLang');
+targetLang.value = 'en';
+var copyBtn = document.getElementById('copyBtn');
+
+function getBackendMode() { return localStorage.getItem('bm') || 'ollama'; }
+function getOllamaUrl() { return localStorage.getItem('ou') || ''; }
+function getApiBaseUrl() { return localStorage.getItem('au') || 'https://api.openai.com'; }
+function getApiKey() { return localStorage.getItem('ak') || ''; }
+function getModelName() {
+  var s = localStorage.getItem('mn');
+  return s || (getBackendMode()==='ollama'?'qwen2.5:7b':'gpt-4o-mini');
+}
+
+function setModeUI(mode) {
+  document.getElementById('tabOllama').classList.toggle('active', mode==='ollama');
+  document.getElementById('tabApi').classList.toggle('active', mode==='api');
+  document.getElementById('ollamaFields').classList.toggle('show', mode==='ollama');
+  document.getElementById('apiFields').classList.toggle('show', mode==='api');
+}
+
+(function(){
+  var m = getBackendMode();
+  setModeUI(m);
+  document.getElementById('ollamaUrl').value = getOllamaUrl();
+  document.getElementById('apiBaseUrl').value = getApiBaseUrl();
+  document.getElementById('apiKey').value = getApiKey();
+  document.getElementById('modelName').value = getModelName();
+})();
+
+document.getElementById('tabOllama').onclick = function(){ setModeUI('ollama'); };
+document.getElementById('tabApi').onclick = function(){ setModeUI('api'); };
+document.getElementById('togglePw').onclick = function(){
+  var inp = document.getElementById('apiKey');
+  var isPw = inp.type === 'password';
+  inp.type = isPw ? 'text' : 'password';
+  this.innerHTML = isPw ? '&#128584;' : '&#128065;';
+};
+
+var settingsPanel = document.getElementById('settingsPanel');
+var settingsToggle = document.getElementById('settingsToggle');
+settingsToggle.onclick = function(){ settingsPanel.classList.toggle('show'); };
+document.addEventListener('click', function(e){
+  if (!settingsPanel.contains(e.target) && e.target !== settingsToggle)
+    settingsPanel.classList.remove('show');
+});
+
+document.getElementById('saveBtn').onclick = function(){
+  var mode = document.getElementById('tabOllama').classList.contains('active') ? 'ollama' : 'api';
+  localStorage.setItem('bm', mode);
+  localStorage.setItem('ou', document.getElementById('ollamaUrl').value.trim());
+  localStorage.setItem('au', document.getElementById('apiBaseUrl').value.trim().replace(/\/+$/,''));
+  localStorage.setItem('ak', document.getElementById('apiKey').value.trim());
+  localStorage.setItem('mn', document.getElementById('modelName').value.trim());
+  settingsPanel.classList.remove('show');
+  toast('设置已保存');
+};
+
+document.getElementById('testBtn').onclick = async function(){
+  var mode = document.getElementById('tabOllama').classList.contains('active') ? 'ollama' : 'api';
+  var model = document.getElementById('modelName').value.trim();
+  var st = document.getElementById('connStatus');
+  st.className = 'conn-status show testing'; st.textContent = '测试中...';
+  try {
+    if (mode === 'ollama') {
+      var res = await fetch(document.getElementById('ollamaUrl').value.trim()+'/api/tags', { signal: AbortSignal.timeout(5000) });
+      if (!res.ok) throw new Error('HTTP '+res.status);
+      var data = await res.json();
+      var models = (data.models||[]).map(function(m){return m.name;});
+      if (models.indexOf(model)>=0) { st.className='conn-status show ok'; st.textContent='已连接，模型可用'; }
+      else { st.className='conn-status show fail'; st.textContent='已连接，但找不到模型 '+model; }
+    } else {
+      var res = await fetch(document.getElementById('apiBaseUrl').value.trim().replace(/\/+$/,'')+'/v1/models', {
+        headers: { 'Authorization': 'Bearer '+document.getElementById('apiKey').value.trim() },
+        signal: AbortSignal.timeout(5000)
+      });
+      if (!res.ok) throw new Error('HTTP '+res.status);
+      var data = await res.json();
+      var ids = (data.data||[]).map(function(m){return m.id;});
+      var found = ids.some(function(m){return m===model||m.indexOf(model)===0;});
+      st.className = 'conn-status show '+(found?'ok':'fail');
+      st.textContent = found ? '已连接，模型可用' : '已连接，但找不到模型 '+model;
+    }
+  } catch(e) {
+    st.className = 'conn-status show fail';
+    st.textContent = '连接失败: '+e.message;
+  }
+};
+
+function toast(msg) {
+  var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(function(){ t.remove(); }, 2100);
+}
+
+async function callAI(messages, jsonMode) {
+  var mode = getBackendMode();
+  if (mode === 'ollama') {
+    var body = { model: getModelName(), messages: messages, stream: false };
+    if (jsonMode) body.format = 'json';
+    var res = await fetch(getOllamaUrl()+'/api/chat', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+    if (!res.ok) { var err=await res.text(); throw new Error('Ollama 错误 ('+res.status+'): '+err); }
+    var data = await res.json();
+    return data.message.content;
+  } else {
+    var body = { model: getModelName(), messages: messages, stream: false };
+    if (jsonMode) body.response_format = { type: 'json_object' };
+    var res = await fetch(getApiBaseUrl().replace(/\/+$/,'')+'/v1/chat/completions', {
+      method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+getApiKey()},
+      body:JSON.stringify(body)
+    });
+    if (!res.ok) { var err=await res.text(); throw new Error('API 错误 ('+res.status+'): '+err); }
+    var data = await res.json();
+    return data.choices[0].message.content;
+  }
+}
+
+async function translateText(text, srcL, tgtL) {
+  var srcName = srcL==='auto' ? 'the source language' : LANG_NAMES[srcL];
+  var tgtName = LANG_NAMES[tgtL];
+  return await callAI([
+    { role:'system', content:'You are a professional translator. Translate from '+srcName+' to '+tgtName+'. Output ONLY the translation, nothing else. Preserve formatting and tone.' },
+    { role:'user', content: text }
+  ]);
+}
+
+async function getAlternatives(word, fullTranslation, originalText, tgtL) {
+  var tgtName = LANG_NAMES[tgtL];
+  var result = await callAI([
+    { role:'system', content:'You are a thesaurus assistant. Provide alternative '+tgtName+' words/phrases for a specific word in a translated sentence. Output ONLY a JSON array of strings, like ["word1","word2","word3"].' },
+    { role:'user', content:'Translated sentence: "'+fullTranslation+'"\nOriginal: "'+originalText+'"\nWord to replace: "'+word+'"\n\nProvide 5-8 alternative '+tgtName+' words for "'+word+'" in this context. Return ONLY a JSON array, nothing else.' }
+  ]);
+  console.log('getAlternatives raw result:', result);
+  try {
+    var parsed = JSON.parse(result);
+    if (Array.isArray(parsed)) return parsed.filter(function(w){return w!==word;}).slice(0,8);
+    if (Array.isArray(parsed.alternatives)) return parsed.alternatives.filter(function(w){return w!==word;}).slice(0,8);
+  } catch(e) {
+    var m = result.match(/\[([^\]]+)\]/);
+    if (m) return m[1].split(/","|",\s*"|","\s*/).map(function(s){return s.replace(/^["'\s]+|["'\s]+$/g,'');}).filter(function(w){return w&&w!==word;}).slice(0,8);
+    return result.split('\n').map(function(s){return s.replace(/^[\d.\-\s"']+|["'\s]+$/g,'').trim();}).filter(function(w){return w&&w!==word&&w.length<30;}).slice(0,8);
+  }
+  return [];
+}
+
+async function adjustSentence(origTrans, oldWord, newWord, origText, tgtL) {
+  var tgtName = LANG_NAMES[tgtL];
+  return await callAI([
+    { role:'system', content:'You adjust translated sentences. Replace a word and make minimal adjustments for natural '+tgtName+'. Output ONLY the adjusted sentence.' },
+    { role:'user', content:'Current: "'+origTrans+'"\nReplace "'+oldWord+'" with "'+newWord+'".\nAdjust minimally. Return ONLY the full sentence.' }
+  ]);
+}
+
+function renderTranslation(text) {
+  var tokens = tokenize(text);
+  wordTokens = [];
+  translationArea.innerHTML = '';
+  tokens.forEach(function(tok){
+    if (tok.click && tok.w.trim()) {
+      var span = document.createElement('span');
+      span.className = 'word-token';
+      span.textContent = tok.w;
+      span.dataset.i = wordTokens.length;
+      span.onclick = function(e){ e.stopPropagation(); onWordClick(+span.dataset.i, span); };
+      translationArea.appendChild(span);
+      wordTokens.push({ word: tok.w, el: span });
+    } else {
+      var s = document.createElement('span');
+      s.textContent = tok.w;
+      translationArea.appendChild(s);
+    }
+  });
+}
+
+async function onWordClick(idx, el) {
+  closeDropdown();
+  if (activeIndex>=0 && wordTokens[activeIndex]) wordTokens[activeIndex].el.classList.remove('active');
+  activeIndex = idx;
+  el.classList.add('active');
+  var word = wordTokens[idx].word;
+  activeDropdown = createDropdown(el, ['加载候选中...']);
+  try {
+    var alts = await getAlternatives(word, currentTranslation, currentOriginal, targetLang.value);
+    console.log('getAlternatives returned:', alts);
+    if (alts.length === 0) fillDropdown(activeDropdown, ['(无候选词 — 模型返回为空)'], true);
+    else fillDropdown(activeDropdown, alts, false, word, idx);
+  } catch(e) {
+    console.error('onWordClick error:', e);
+    fillDropdown(activeDropdown, ['加载失败: '+e.message], true);
+  }
+}
+
+function createDropdown(anchor, items) {
+  var dd = document.createElement('div');
+  dd.className = 'word-dropdown';
+  items.forEach(function(it){ var d=document.createElement('div'); d.className='item'; d.textContent=it; dd.appendChild(d); });
+  document.body.appendChild(dd);
+  var r = anchor.getBoundingClientRect();
+  var dr = dd.getBoundingClientRect();
+  var top = r.bottom + 4, left = r.left;
+  if (left+dr.width > window.innerWidth-8) left = window.innerWidth - dr.width - 8;
+  if (left < 8) left = 8;
+  if (top+dr.height > window.innerHeight-8) top = r.top - dr.height - 4;
+  dd.style.top = top + 'px';
+  dd.style.left = left + 'px';
+  setTimeout(function(){ document.addEventListener('click', closeOutside, {once:true}); }, 0);
+  return dd;
+}
+
+function fillDropdown(dd, items, disabled, origWord, idx) {
+  dd.innerHTML = '';
+  items.forEach(function(it){
+    var d = document.createElement('div');
+    d.className = 'item';
+    d.textContent = it;
+    if (it === origWord) { var b=document.createElement('span'); b.className='badge'; b.textContent='当前'; d.appendChild(b); }
+    if (!disabled) d.onclick = function(e){ e.stopPropagation(); onSelect(it, idx); };
+    else { d.style.cursor='default'; d.style.color='#94a3b8'; }
+    dd.appendChild(d);
+  });
+}
+
+function closeOutside(e) {
+  if (activeDropdown && !activeDropdown.contains(e.target)) {
+    var tok = e.target.closest('.word-token');
+    if (!tok || +tok.dataset.i !== activeIndex) closeDropdown();
+  }
+}
+
+function closeDropdown() {
+  if (activeDropdown) { activeDropdown.remove(); activeDropdown = null; }
+  if (activeIndex>=0 && wordTokens[activeIndex]) wordTokens[activeIndex].el.classList.remove('active');
+  activeIndex = -1;
+}
+
+async function onSelect(newWord, idx) {
+  closeDropdown();
+  var oldWord = wordTokens[idx].word;
+  if (newWord === oldWord) return;
+  wordTokens[idx].el.textContent = newWord;
+  wordTokens[idx].el.style.opacity = '0.5';
+  translationArea.style.cursor = 'wait';
+  try {
+    var adjusted = await adjustSentence(currentTranslation, oldWord, newWord, currentOriginal, targetLang.value);
+    currentTranslation = adjusted.trim();
+    renderTranslation(currentTranslation);
+    toast('已替换「'+oldWord+'」→「'+newWord+'」');
+  } catch(e) {
+    wordTokens[idx].el.textContent = oldWord;
+    wordTokens[idx].el.style.opacity = '1';
+    toast('调整失败: '+e.message);
+  } finally {
+    translationArea.style.cursor = '';
+  }
+}
+
+document.getElementById('swapBtn').onclick = function(){
+  if (sourceLang.value === 'auto') return;
+  var s = sourceLang.value;
+  sourceLang.value = targetLang.value;
+  targetLang.value = s;
+  if (currentTranslation) { sourceText.value = currentTranslation; currentOriginal = currentTranslation; }
+  updateUI();
+  doTranslation();
+};
+
+sourceLang.onchange = function(){ updateUI(); if (sourceText.value.trim()) doTranslation(); };
+targetLang.onchange = function(){ updateUI(); if (sourceText.value.trim()) doTranslation(); };
+
+function updateUI() {
+  var sl = sourceLang.value, tl = targetLang.value;
+  srcLabel.textContent = sl==='auto' ? '原文 (自动检测)' : LANG_NAMES[sl];
+  tgtLabel.textContent = LANG_NAMES[tl];
+}
+updateUI();
+
+sourceText.oninput = function(){
+  charCount.textContent = sourceText.value.length + ' / 5000';
+  currentOriginal = sourceText.value;
+};
+charCount.textContent = '0 / 5000';
+
+document.getElementById('clearBtn').onclick = function(){
+  sourceText.value = '';
+  currentOriginal = '';
+  currentTranslation = '';
+  wordTokens = [];
+  translationArea.innerHTML = '<span class="translation-hint">翻译结果...</span>';
+  charCount.textContent = '0 / 5000';
+};
+
+copyBtn.onclick = function(){
+  if (!currentTranslation) return;
+  navigator.clipboard.writeText(currentTranslation).then(function(){ toast('已复制'); });
+};
+
+var debounce = null;
+sourceText.addEventListener('input', function(){
+  clearTimeout(debounce);
+  var text = sourceText.value.trim();
+  if (!text) {
+    translationArea.innerHTML = '<span class="translation-hint">翻译结果...</span>';
+    currentTranslation = '';
+    return;
+  }
+  debounce = setTimeout(doTranslation, 600);
+});
+
+async function doTranslation() {
+  if (translating) return;
+  var text = sourceText.value.trim();
+  if (!text) return;
+  translating = true;
+  translationArea.innerHTML = '<div class="loading"><div class="spinner"></div>翻译中...</div>';
+  closeDropdown();
+  try {
+    var result = await translateText(text, sourceLang.value, targetLang.value);
+    currentTranslation = result.trim();
+    currentOriginal = text;
+    renderTranslation(currentTranslation);
+  } catch(e) {
+    translationArea.innerHTML = '<div style="color:#dc2626;font-size:13px;">翻译失败: '+e.message+'</div>';
+  } finally {
+    translating = false;
+  }
+}
+
+// Network retry
+var _t = translateText;
+translateText = async function(text, srcL, tgtL) {
+  try { return await _t(text, srcL, tgtL); }
+  catch(e) {
+    if (e.message.indexOf('Failed to fetch')>=0 || e.message.indexOf('NetworkError')>=0) {
+      await new Promise(function(r){ setTimeout(r, 1000); });
+      return await _t(text, srcL, tgtL);
+    }
+    throw e;
+  }
+};
+
+document.addEventListener('keydown', function(e){
+  if ((e.ctrlKey||e.metaKey) && e.key === 'Enter') { e.preventDefault(); if (sourceText.value.trim()) doTranslation(); }
+  if (e.key === 'Escape') closeDropdown();
+});
+
+if (!AbortSignal.timeout) {
+  AbortSignal.timeout = function(ms) {
+    var c = new AbortController();
+    setTimeout(function(){ c.abort(); }, ms);
+    return c.signal;
+  };
+}
+
+console.log('TranslateAI ready | Mode: '+getBackendMode()+' | Model: '+getModelName());
+</script>
+</body>
+</html>
